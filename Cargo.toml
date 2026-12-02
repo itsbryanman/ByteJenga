@@ -1,0 +1,32 @@
+[workspace]
+resolver = "2"
+members = [
+    "crates/bytejenga-core",
+    "crates/bytejenga-png",
+    "crates/bytejenga-cli",
+    "crates/bytejenga-wasm",
+]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+repository = "https://github.com/itsbryanman/ByteJenga"
+rust-version = "1.80"
+
+[workspace.dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+crc32fast = "1.4"
+png = "=0.18.1"
+bytejenga-core = { path = "crates/bytejenga-core" }
+bytejenga-png = { path = "crates/bytejenga-png" }
+
+[profile.release]
+opt-level = 3
+lto = "thin"
+codegen-units = 1
+
+[profile.dev.package."*"]
+opt-level = 2

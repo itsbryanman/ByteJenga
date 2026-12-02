@@ -1,0 +1,13 @@
+{
+  "schema": "bytejenga-challenge-v1",
+  "id": "jenga-tower-pure-exact-2k",
+  "title": "Jenga Tower: pure removal only, exact pixels, at most 2,000 attempts",
+  "original_file": "fixtures/jenga-tower-metadata-heavy.png",
+  "original_sha256": "sha256:8191b318423f9710ead1d6f67bbd352d47085a2fe6d7ceb6b5e09a1d1494663f",
+  "contract": "png-rgba-exact-v1",
+  "mode": "pure",
+  "budget_category": "attempts<=2000",
+  "max_attempts": 2000,
+  "objective": "smallest final file size in bytes; result must be a byte subsequence of the original",
+  "tie_breaking": "fewer attempts, then earlier submission"
+}

@@ -1,0 +1,13 @@
+{
+  "schema": "bytejenga-challenge-v1",
+  "id": "jenga-tower-structural-exact",
+  "title": "Jenga Tower: structural, exact pixels (constructed challenge)",
+  "original_file": "fixtures/jenga-tower-metadata-heavy.png",
+  "original_sha256": "sha256:8191b318423f9710ead1d6f67bbd352d47085a2fe6d7ceb6b5e09a1d1494663f",
+  "contract": "png-rgba-exact-v1",
+  "mode": "structural",
+  "budget_category": "unlimited",
+  "max_attempts": null,
+  "objective": "smallest final file size in bytes",
+  "tie_breaking": "fewer accepted moves, then fewer attempts, then earlier submission"
+}

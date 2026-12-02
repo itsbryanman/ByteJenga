@@ -1,0 +1,15 @@
+{
+  "name": "bytejenga-web",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "build:wasm": "cd ../crates/bytejenga-wasm && wasm-pack build --release --target web --out-dir ../../web/pkg --no-typescript",
+    "serve": "node scripts/serve.mjs",
+    "test:parity": "node tests/parity.mjs",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.57.0"
+  }
+}

@@ -1,0 +1,170 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self'; connect-src 'self'; img-src 'self' blob: data:; style-src 'self'; font-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>ByteJenga — Pull the bytes. Keep the file standing.</title>
+<meta name="description" content="An interactive file survival lab: remove parts of a PNG while verifying its decoded pixels stay identical. Runs locally; files never leave your device.">
+<link rel="icon" href="public/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="src/style.css">
+<script type="module" src="src/app.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top">
+  <div class="brand">
+    <span class="logo" aria-hidden="true"><i></i><i></i><i></i></span>
+    <div>
+      <h1>BYTEJENGA</h1>
+      <p class="tag">The file survival lab — pull the bytes, keep the file standing.</p>
+    </div>
+  </div>
+  <form class="setup" id="setup" aria-label="Experiment setup">
+    <label>Preserve
+      <select id="contract" aria-describedby="contract-desc"></select>
+    </label>
+    <label>Mode
+      <select id="mode">
+        <option value="structural">B · Structural + repair</option>
+        <option value="pure">A · Pure removal (Jenga)</option>
+      </select>
+    </label>
+    <label>Search
+      <select id="preset">
+        <option value="quick">Quick</option>
+        <option value="balanced" selected>Balanced</option>
+        <option value="exhaustive">Exhaustive (budgeted)</option>
+      </select>
+    </label>
+    <label class="file-btn">Load file
+      <input type="file" id="file" accept="image/png,.png">
+    </label>
+  </form>
+</header>
+
+<main id="main">
+  <section id="drop" class="drop" aria-labelledby="drop-title">
+    <div class="drop-inner">
+      <h2 id="drop-title">Drop a PNG here</h2>
+      <p>Choose what must survive, press <b>Start pulling</b>, and watch real, verified removals.
+         Your file is processed in this tab by WebAssembly and is never uploaded.</p>
+      <p class="contract-desc" id="contract-desc"></p>
+      <div class="samples" role="group" aria-label="Sample files">
+        <button type="button" data-sample="jenga-tower-metadata-heavy.png" class="primary">▶ Jenga Tower challenge <small>constructed, metadata-heavy</small></button>
+        <button type="button" data-sample="palette-trns.png">Palette + tRNS <small>alpha lives in metadata</small></button>
+        <button type="button" data-sample="gamma-chrm.png">Gamma + cHRM <small>try both contracts</small></button>
+        <button type="button" data-sample="ordinary-plain.png">Ordinary PNG <small>expect ~0 savings</small></button>
+        <button type="button" data-sample="rgb16.png">16-bit RGB <small>full-depth compare</small></button>
+      </div>
+      <p class="fineprint">The Jenga Tower sample was deliberately built with removable metadata. Big savings there are by design, not typical.</p>
+    </div>
+  </section>
+
+  <section id="lab" class="lab" hidden>
+    <div class="panel map-panel">
+      <div class="panel-head">
+        <h2>Original byte map</h2>
+        <div class="zoom" role="group" aria-label="Zoom">
+          <button type="button" id="zoom-out" aria-label="Zoom out">−</button>
+          <span id="zoom-label">1×</span>
+          <button type="button" id="zoom-in" aria-label="Zoom in">+</button>
+          <button type="button" id="zoom-reset">Fit</button>
+        </div>
+      </div>
+      <canvas id="map" tabindex="0" aria-label="Byte map of the original file. Use the region list below for an accessible view; arrow keys move the selection, Enter inspects."></canvas>
+      <div class="legend" aria-label="Legend">
+        <span><i class="sw kept"></i>survived (tested)</span>
+        <span><i class="sw untested"></i>untested</span>
+        <span><i class="sw protected"></i>protected</span>
+        <span><i class="sw removed"></i>removed</span>
+        <span><i class="sw rejected"></i>rejected try</span>
+        <span><i class="sw generated"></i>generated repair</span>
+      </div>
+      <div class="strip-wrap">
+        <div class="strip-label">Candidate layout <small>(original bytes vs generated repairs)</small></div>
+        <canvas id="strip" height="14" aria-hidden="true"></canvas>
+      </div>
+    </div>
+
+    <div class="panel cand-panel">
+      <div class="panel-head">
+        <h2>Current verified candidate</h2>
+        <div class="toggle" role="group" aria-label="Preview source">
+          <button type="button" id="show-cand" aria-pressed="true">Candidate</button>
+          <button type="button" id="show-orig" aria-pressed="false">Original</button>
+        </div>
+      </div>
+      <div class="preview-box"><canvas id="preview" aria-label="Decoded image preview"></canvas></div>
+      <p id="preview-note" class="preview-note" aria-live="polite"></p>
+      <dl class="numbers" id="numbers"></dl>
+      <p id="status" class="status" role="status" aria-live="polite"></p>
+    </div>
+
+    <div class="panel controls-panel">
+      <div class="controls" role="toolbar" aria-label="Search controls">
+        <button type="button" id="start" class="primary">Start pulling</button>
+        <button type="button" id="step">Step</button>
+        <button type="button" id="cancel">Cancel</button>
+        <button type="button" id="undo">Undo</button>
+        <label class="speed">Pace
+          <select id="speed">
+            <option value="8">8 attempts/s</option>
+            <option value="25" selected>25 attempts/s</option>
+            <option value="120">120 attempts/s</option>
+            <option value="0">Unpaced</option>
+          </select>
+        </label>
+        <label class="rm"><input type="checkbox" id="reduced"> Reduced motion</label>
+        <span class="spacer"></span>
+        <button type="button" id="export-png">Download PNG</button>
+        <button type="button" id="export-report">Report .jenga.json</button>
+        <button type="button" id="export-card">Share card</button>
+        <button type="button" id="new-file">New file</button>
+      </div>
+      <canvas id="timeline" height="34" aria-label="Attempt timeline: green dots accepted, red crosses rejected"></canvas>
+      <p class="pace-note" id="pace-note"></p>
+    </div>
+
+    <div class="panel inspector-panel">
+      <h2>Region inspector</h2>
+      <div id="inspector" class="inspector" aria-live="polite">
+        <p class="muted">Click the byte map or a region below.</p>
+      </div>
+    </div>
+
+    <div class="panel regions-panel">
+      <h2>Regions</h2>
+      <div class="table-wrap">
+        <table id="regions" aria-label="File regions">
+          <thead><tr><th scope="col">Region</th><th scope="col">Offset</th><th scope="col">Bytes</th><th scope="col">Status</th><th scope="col">Tries</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="panel log-panel">
+      <h2>Experiment log</h2>
+      <ol id="log" class="log" reversed></ol>
+    </div>
+
+    <div class="panel history-panel">
+      <h2>Verified history <small>(undo / branch)</small></h2>
+      <ol id="history" class="history"></ol>
+    </div>
+
+    <div class="panel about-panel">
+      <h2>What is being checked</h2>
+      <dl id="about" class="about"></dl>
+    </div>
+  </section>
+</main>
+
+<footer class="foot">
+  <span>Local-first: no uploads, no accounts, no telemetry.</span>
+  <span id="version"></span>
+  <a href="https://github.com/itsbryanman/ByteJenga" rel="noopener">Source</a>
+</footer>
+</body>
+</html>

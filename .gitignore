@@ -1,0 +1,13 @@
+/target
+/web/pkg
+/web/node_modules
+/web/test-results
+/web/playwright-report
+*.jenga.png
+/bytejenga-demo
+/tmp
+
+# local, not part of the project
+/ByteJenga_Coding_Agent_Prompt.md
+/.remember
+/benchmarks/out

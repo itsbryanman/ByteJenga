@@ -1,0 +1,15 @@
+[package]
+name = "bytejenga-core"
+description = "Format-agnostic, oracle-guided file reduction engine for ByteJenga"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+
+[dependencies]
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+
+[dev-dependencies]
+proptest = "1.5"

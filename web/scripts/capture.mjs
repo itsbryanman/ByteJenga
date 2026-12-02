@@ -1,0 +1,38 @@
+// Capture README screenshots and a demo recording of a REAL run (paced at
+// 25 attempts/s so it is watchable; nothing is replayed or faked).
+import { chromium } from "@playwright/test";
+import { spawn } from "node:child_process";
+const out = process.argv[2] || "../docs/media";
+const srv = spawn("node", ["scripts/serve.mjs"], { env: { ...process.env, PORT: "8124" }, stdio: "ignore" });
+await new Promise((r) => setTimeout(r, 600));
+const browser = await chromium.launch();
+const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, recordVideo: { dir: `${out}/video`, size: { width: 1440, height: 900 } } });
+const page = await ctx.newPage();
+await page.goto("http://127.0.0.1:8124/");
+await page.waitForTimeout(700);
+await page.screenshot({ path: `${out}/landing.png` });
+await page.getByRole("button", { name: /Jenga Tower challenge/ }).click();
+await page.waitForSelector("text=Baseline verified");
+await page.selectOption("#mode", "pure");
+await page.waitForSelector("text=Baseline verified");
+await page.selectOption("#speed", "8");
+await page.waitForTimeout(500);
+await page.getByRole("button", { name: "Start pulling" }).click();
+await page.waitForTimeout(4200);
+await page.screenshot({ path: `${out}/running.png` });
+await page.selectOption("#speed", "120");
+await page.waitForTimeout(2500);
+await page.getByRole("button", { name: "Pause" }).click();
+await page.getByRole("row", { name: /IDAT #3/ }).click();
+await page.getByRole("button", { name: "Try removing IDAT #3" }).click();
+await page.waitForTimeout(1200);
+await page.screenshot({ path: `${out}/manual-reject.png` });
+await page.selectOption("#speed", "0");
+await page.getByRole("button", { name: /Start pulling|Search again/ }).click();
+await page.waitForSelector("text=Search completed", { timeout: 60000 }).catch(() => {});
+await page.waitForTimeout(1200);
+await page.screenshot({ path: `${out}/final.png`, fullPage: true });
+await ctx.close();
+await browser.close();
+srv.kill();
+console.log("captured");
