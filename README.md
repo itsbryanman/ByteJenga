@@ -16,13 +16,13 @@
 [![Rust](https://img.shields.io/badge/Rust-core-f74c00?style=flat-square&logo=rust&logoColor=white)](crates/bytejenga-core)
 [![WebAssembly](https://img.shields.io/badge/WebAssembly-same%20core%20in%20browser-654ff0?style=flat-square&logo=webassembly&logoColor=white)](crates/bytejenga-wasm)
 [![Tests](https://img.shields.io/badge/tests-44%20rust%20·%2020%20parity%20·%204%20e2e-2bd4e0?style=flat-square&logo=checkmarx&logoColor=white)](#testing)
-[![Zero AI/ML](https://img.shields.io/badge/AI%2FML-zero-f0a43a?style=flat-square&logo=probot&logoColor=white)](#what-it-is-and-isnt)
+[![Zero AI/ML](https://img.shields.io/badge/AI%2FML-zero-f0a43a?style=flat-square&logo=probot&logoColor=white)](#what-it-isnt)
 [![Local-first](https://img.shields.io/badge/uploads-none-2bd4e0?style=flat-square&logo=icloud&logoColor=white)](docs/THREAT_MODEL.md)
 [![Telemetry](https://img.shields.io/badge/telemetry-none-2bd4e0?style=flat-square&logo=shield&logoColor=white)](docs/THREAT_MODEL.md)
 [![Deterministic](https://img.shields.io/badge/results-replayable-a77bff?style=flat-square&logo=databricks&logoColor=white)](docs/REPLAY_FORMAT.md)
 [![PNG spec](https://img.shields.io/badge/PNG-W3C%203rd%20ed.-ff4d5e?style=flat-square&logo=w3c&logoColor=white)](https://www.w3.org/TR/png-3/)
 
-[**▶ Try the playground**](https://itsbryanman.github.io/ByteJenga/) · [Download](https://github.com/itsbryanman/ByteJenga/releases/latest) · [Quickstart](#quickstart) · [How it works](#how-it-works) · [Benchmarks](docs/BENCHMARKS.md) · [Limitations](#limitations)
+[**Try the playground**](https://itsbryanman.github.io/ByteJenga/) · [Download](https://github.com/itsbryanman/ByteJenga/releases/latest) · [Quickstart](#quickstart) · [How it works](#how-it-works) · [Benchmarks](docs/BENCHMARKS.md) · [Limitations](#limitations)
 
 <img src="docs/media/demo.gif" width="860" alt="ByteJenga removing metadata chunks from a PNG while the decoded preview stays identical">
 
@@ -32,11 +32,11 @@
 
 ---
 
-## The question
+## What this is
 
-> **How much of this file can I remove before it stops being the same thing I care about?**
+I wanted to know how much of a file you can rip out before it stops being the same file. So you pick what has to survive (say, the exact pixels of a PNG), and ByteJenga starts pulling pieces out. Every time it removes something, it decodes the result and compares it to the original. If anything changed, the removal gets thrown out and you see it flash red. If nothing changed, it stays out.
 
-ByteJenga answers it one real experiment at a time. You choose what must survive (a **preservation contract**, e.g. *same exact pixels*), and an oracle-guided reducer pulls blocks out of the file. Every candidate is actually decoded and compared before it counts. Failed pulls flash red and roll back; the verified candidate is never corrupted.
+Here's what a run on the demo file looks like:
 
 ```text
 BYTEJENGA / THE FILE SURVIVAL LAB
@@ -54,27 +54,25 @@ Status                candidate verified; search completed
 Claim                 every single eligible unit was tested against the final candidate and rejected
 ```
 
-<sub>Actual output of <code>bytejenga demo</code>. The input is a deliberately metadata-heavy fixture; ordinary PNGs shrink far less (see <a href="#benchmarks">benchmarks</a>).</sub>
+That's real output from `bytejenga demo`. Fair warning: the demo file is stuffed with junk metadata on purpose. Normal PNGs barely shrink at all (see [benchmarks](#benchmarks)).
 
-## Highlights
+## Features
 
-| | |
-|---|---|
-| 🧱 **Live byte map** | The original file as a grid of byte cells — survived, untested, protected, removed, rejected, generated — zoomable, keyboard navigable, inspectable down to hex. |
-| 🔬 **Real verification** | Strict PNG structure (every CRC, ordering, limits) → decode with `png@0.18.1` → canonical RGBA (8 **or 16** bit) → exact byte comparison. Crashes and limit hits are *indeterminate*, never a pass. |
-| 🧬 **Exact provenance** | A piece table tracks every surviving byte to its original offset; repaired bytes (new lengths/CRCs) are recorded per move and drawn in violet, never as originals. |
-| ⚖️ **Honest modes** | **Mode A** pure removal (result is provably a byte subsequence) vs **Mode B** structural removal with documented repairs. Never silently mixed. |
-| 🕹️ **You vs the reducer** | Click any region and try to pull it yourself. Undo, jump to any verified candidate, branch the search from there. |
-| 🔁 **Replayable results** | Export a `.jenga.json` manifest; `bytejenga replay` re-applies and **re-judges** every move from the original. Tampering is detected. |
-| 🏁 **Challenges** | Shared fixtures with fixed contract/mode/budget; `verify-challenge` replays submissions and re-runs budgeted ones deterministically. |
-| 🦀 **One core, two shells** | The same Rust core runs the CLI natively and the playground as WebAssembly in a Web Worker. Parity is tested: identical hashes and attempt counts. |
-| 🔒 **Local-first** | No uploads, accounts, telemetry or server. Strict CSP. Files never leave your device. |
+- A live map of the original file. Each cell is a chunk of bytes, colored by whether it survived, got removed, was tried and rejected, or hasn't been tested yet. You can zoom in and click any cell to see the hex.
+- Real checks, not guesses. Every candidate has to pass strict PNG validation (all the CRCs, chunk order, size limits), decode with `png` 0.18.1, and produce byte-for-byte the same RGBA (8 or 16 bit). If the decoder crashes or hits a limit, that counts as a fail, never a pass.
+- It tracks where every byte came from. Anything ByteJenga had to rewrite (like a new length or CRC after merging chunks) is recorded and shown separately in purple, so you always know what's original.
+- Two modes, kept separate. Pure mode only deletes bytes, so the result is always a subsequence of the original. Structural mode deletes whole chunks and fixes up the framing, and it tells you exactly what it fixed.
+- You can play too. Click any region and try removing it yourself, undo, jump back to an earlier version, and run the search again from there.
+- Results you can check. Export a `.jenga.json` report and `bytejenga replay` will redo every step from the original and re-check each one. Edit the report and it gets rejected.
+- Challenges. There are a few shared files with fixed rules, and `verify-challenge` checks anyone's submission.
+- Same code everywhere. The CLI and the browser run the exact same Rust code (the browser uses WebAssembly), and there's a test that makes sure they get identical results.
+- Nothing leaves your machine. No uploads, no accounts, no tracking, no server.
 
 ## Quickstart
 
 ### Playground (no install)
 
-Open **https://itsbryanman.github.io/ByteJenga/**, click **▶ Jenga Tower challenge**, press **Start pulling**. Or drop your own PNG (≤ 8 MiB). Processing happens in your tab.
+Open **https://itsbryanman.github.io/ByteJenga/**, click **Jenga Tower challenge**, then **Start pulling**. Or drop in your own PNG (up to 8 MiB). It all runs in your browser tab.
 
 Run it locally:
 
@@ -118,7 +116,7 @@ Every command supports `--json`. ByteJenga **never overwrites** anything: existi
 | 11 | Cancelled (Ctrl-C); best verified result written |
 | 20 | Input invalid under the strict policy, or unsupported (e.g. APNG) |
 | 21 | Input rejected by resource limits |
-| 30 | Verification / replay failed — nothing written |
+| 30 | Verification / replay failed, nothing written |
 | 40 | Output refused or I/O error |
 | 2 | Usage error · 70 internal error |
 
@@ -146,9 +144,9 @@ flowchart LR
 
 | Contract | Meaning |
 |---|---|
-| `png-rgba-exact-v1` *(default)* | Same width, height, sample depth and canonical RGBA samples — including RGB hidden under fully transparent pixels. |
+| `png-rgba-exact-v1` *(default)* | Same width, height, sample depth and canonical RGBA samples, including RGB hidden under fully transparent pixels. |
 | `png-rgba-exact-color-v1` | Exact raster **plus** byte-identical `gAMA cHRM sRGB iCCP cICP mDCV cLLI sBIT pHYs eXIf`. |
-| `png-decodable-v1` | Strict structure and successful decode only — pixels may change. Clearly *not* equivalence. |
+| `png-decodable-v1` | Strict structure and successful decode only. Pixels may change, so this one doesn't promise the same image. |
 
 Exact raster equality is **not** a promise of identical appearance everywhere: ICC profiles, gamma and orientation can matter. That is what the color contract is for. Details: [ORACLE_CONTRACTS.md](docs/ORACLE_CONTRACTS.md).
 
@@ -156,13 +154,13 @@ Exact raster equality is **not** a promise of identical appearance everywhere: I
 
 | Mode | Allowed | Result |
 |---|---|---|
-| **A · Pure removal** (`--mode pure`) | Delete original bytes/ranges only. No length/CRC/payload edits. | A byte subsequence of the input — verified independently. |
+| **A · Pure removal** (`--mode pure`) | Delete original bytes/ranges only. No length/CRC/payload edits. | A byte subsequence of the input, verified independently. |
 | **B · Structural + repair** (`--mode structural`) | Delete whole chunks; merge consecutive IDATs regenerating length + CRC. | Repairs listed per move with rule ids and bytes. |
-| C · Semantic rewriting | *Not implemented.* Re-encoding is a different category (see Oxipng). | — |
+| C · Semantic rewriting | Not implemented. Re-encoding is a different thing (that's what Oxipng does). | n/a |
 
 ### Search
 
-Deterministic, classical, budgeted — delta-debugging style hierarchical group deletion, then (pure mode) a contiguous byte-range reducer halving down to 64 B (*Balanced*) or 1 B (*Exhaustive*). Presets: Quick (200 attempts), Balanced (2,000), Exhaustive-with-budget (20,000). ByteJenga only claims single-move irreducibility when every eligible single move was actually re-tested against the final candidate. [SEARCH_ALGORITHMS.md](docs/SEARCH_ALGORITHMS.md)
+It tries removing big groups of chunks first and splits a group in half whenever that fails. In pure mode it then tries cutting raw byte ranges, starting big and halving down to 64 bytes (Balanced) or 1 byte (Exhaustive). Quick stops at 200 attempts, Balanced at 2,000, Exhaustive at 20,000. Results are the best it found within those limits, not a proven minimum. It only says "nothing else can be removed" if it actually re-tested every single option against the final file. [SEARCH_ALGORITHMS.md](docs/SEARCH_ALGORITHMS.md)
 
 ## Benchmarks
 
@@ -178,9 +176,9 @@ Measured by [`benchmarks/run.py`](benchmarks/run.py) (contract `png-rgba-exact-v
 | `pillow-rgba-default.png` | 4,022 | 4,022 (0%) | 4,022 | 4,022 | 3,401 |
 | `jenga-tower-metadata-heavy.png` *(constructed)* | 65,662 | 31,113 (52.6%) | 31,197 | 31,134 | 28,072 |
 
-<sub>¹ <code>oxipng --nz --nx --strip safe</code> (no recompression). ² <code>oxipng -o 2 --strip safe</code> re-encodes the image stream — a different category than deletion, shown for context. All outputs decode to identical pixels. Full table, environment and commands: <a href="docs/BENCHMARKS.md">docs/BENCHMARKS.md</a>.</sub>
+<sub>¹ <code>oxipng --nz --nx --strip safe</code> (no recompression). ² <code>oxipng -o 2 --strip safe</code> re-encodes the image stream, which is a different category than deletion, shown for context. All outputs decode to identical pixels. Full table, environment and commands: <a href="docs/BENCHMARKS.md">docs/BENCHMARKS.md</a>.</sub>
 
-**Takeaway:** ordinary PNGs have little removable data — and ByteJenga says so instead of inventing savings. It shines as a *lab*: seeing which bytes matter, why removals fail, and how specs and decoders really behave.
+Short version: there usually isn't much you can delete from a normal PNG without changing the pixels, and ByteJenga will tell you that instead of making up a number. The fun part is seeing which bytes matter and why the rest get rejected.
 
 ## Testing
 
@@ -193,13 +191,9 @@ npx playwright test                          # 4 browser e2e tests: run, export 
 
 Includes property tests (random removals keep provenance valid; random/mutated inputs never panic the parser), a tiny-space exhaustive reference showing where the heuristic misses the global optimum, tamper tests for manifests, and alias tests (symlinks, hard links, dangling links) for output safety.
 
-## What it is and isn't
+## What it isn't
 
-- ✅ An interactive, inspectable experiment in file structure, equivalence contracts and minimization.
-- ✅ A way to make smaller valid fixtures for docs and parser tests, and to learn how PNG really works.
-- ❌ Not a compressor, metadata stripper replacement, fuzzer, repair tool or hex editor.
-- ❌ No AI/ML, no model calls — classical algorithms only.
-- ❌ Not for evading scanners or preserving malicious behavior; there are no crash- or exploit-preserving oracles, and none will be accepted.
+It's not a compressor, a metadata stripper, a fuzzer or a repair tool. If you just want smaller PNGs, use a real optimizer. This is more of a lab for poking at file formats and seeing what actually matters. There's no AI or ML in here, just plain search. And it's not meant for sneaking stuff past scanners; there's no mode that preserves crashes or exploits, and there won't be.
 
 ## Limitations
 
@@ -214,16 +208,12 @@ crates/bytejenga-cli    `bytejenga` binary: inspect, minimize, verify, replay, d
 crates/bytejenga-wasm   wasm-bindgen Lab used by the playground worker
 web/                    static playground (no bundler): index.html, src/{app,worker}.js, Playwright tests
 fixtures/ challenges/   deterministic, project-owned PNGs and challenge definitions
-benchmarks/ docs/       reproducible benchmarks; architecture, contracts, threat model, replay format, prior art
+benchmarks/ docs/       reproducible benchmarks; architecture, contracts, threat model, replay format
 ```
 
 ## Docs
 
-[Architecture](docs/ARCHITECTURE.md) · [Oracle contracts](docs/ORACLE_CONTRACTS.md) · [Transformations](docs/TRANSFORMATIONS.md) · [Byte provenance](docs/BYTE_PROVENANCE.md) · [Search algorithms](docs/SEARCH_ALGORITHMS.md) · [Threat model](docs/THREAT_MODEL.md) · [Replay format](docs/REPLAY_FORMAT.md) · [Prior art](docs/PRIOR_ART.md) · [Benchmarks](docs/BENCHMARKS.md) · [Limitations](docs/LIMITATIONS.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
-
-## Prior art
-
-Delta debugging (Zeller & Hildebrandt), hierarchical delta debugging, `afl-tmin`, C-Reduce, Picire and Oxipng all do related things, and ByteJenga builds on their ideas. The bet here is the *experience*: an accessible, live, provenance-aware lab with explicit contracts and verifiable challenges. See [PRIOR_ART.md](docs/PRIOR_ART.md).
+[Architecture](docs/ARCHITECTURE.md) · [Oracle contracts](docs/ORACLE_CONTRACTS.md) · [Transformations](docs/TRANSFORMATIONS.md) · [Byte provenance](docs/BYTE_PROVENANCE.md) · [Search algorithms](docs/SEARCH_ALGORITHMS.md) · [Threat model](docs/THREAT_MODEL.md) · [Replay format](docs/REPLAY_FORMAT.md) · [Benchmarks](docs/BENCHMARKS.md) · [Limitations](docs/LIMITATIONS.md) · [Security](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Changelog](CHANGELOG.md)
 
 ## License
 
